@@ -118,6 +118,10 @@ Mac'te Tailscale açık olduğu için DNS sorguları `100.100.100.100` (MagicDNS
 
 ## Doğrulama
 
+Tarayıcıda `http://isa.lab`:
+
+![isa.lab tarayıcıda](screenshots/isa-lab-tarayici.png)
+
 **Sunucu üzerinde:**
 
 ```console
