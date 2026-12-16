@@ -1,7 +1,20 @@
+# HTTP -> HTTPS yönlendirme
 server {
     listen 80;
     listen [::]:80;
     server_name isa.lab www.isa.lab;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name isa.lab www.isa.lab;
+
+    ssl_certificate     /etc/nginx/ssl/isa.lab.crt;
+    ssl_certificate_key /etc/nginx/ssl/isa.lab.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
     root /var/www/isa.lab/html;
     index index.html;
 

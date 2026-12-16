@@ -1,4 +1,4 @@
-# Linux Web Server: Nginx + BIND9 DNS + Tailscale Split DNS
+# Linux Web Server: Nginx + HTTPS + BIND9 DNS + Tailscale Split DNS
 
 Homelab'ımdaki bir Ubuntu Server sanal makinesinde (Proxmox VE) **Nginx** ile bir web sitesi yayınladım. Siteye IP adresi yerine `isa.lab` alan adıyla ulaşılabilmesi için aynı sunucuya **BIND9** ile kendi DNS sunucumu kurdum. Son olarak istemci (MacBook) **Tailscale** kullandığı için, `isa.lab` sorgularını bu DNS sunucusuna yönlendiren bir **Split DNS** kuralı tanımladım.
 
@@ -13,7 +13,8 @@ Homelab'ımdaki bir Ubuntu Server sanal makinesinde (Proxmox VE) **Nginx** ile b
 | 3 | Kullanıcı ve yetki yönetimi | ✅ sudo yetkili kullanıcı |
 | 4 | Nginx veya Apache kurulumu | ✅ Nginx 1.24 (Apache 8088 portuna taşındı) |
 | 5 | Domain ve DNS yapılandırması | ✅ BIND9 ile `isa.lab` zone'u + Tailscale Split DNS |
-| 6 | Web sitesi yayınlama | ✅ `http://isa.lab` |
+| 6 | Web sitesi yayınlama | ✅ `https://isa.lab` |
+| 7 | SSL / HTTPS | ✅ Kendi CA'm ile imzalı sertifika, HTTP → HTTPS yönlendirme |
 
 ## Mimari
 
@@ -23,14 +24,14 @@ flowchart LR
     TS -- "Split DNS: isa.lab" --> BIND["BIND9<br/>192.168.10.115:53"]
     TS -- "diğer alan adları" --> NET["Normal DNS"]
     BIND -- "isa.lab dışı sorgular<br/>(forwarder)" --> MODEM["Modem DNS<br/>192.168.10.1"]
-    Mac -- "HTTP :80" --> NGINX["Nginx<br/>192.168.10.115:80"]
+    Mac -- "HTTPS :443" --> NGINX["Nginx<br/>192.168.10.115:443"]
     NGINX --> SITE["/var/www/isa.lab/html"]
 ```
 
 | Bileşen | Adres / Port | Not |
 |---|---|---|
 | Ubuntu Server VM | 192.168.10.115 | Proxmox VE üzerinde |
-| Nginx | :80 (IPv4 + IPv6) | `isa.lab` için server block |
+| Nginx | :443 ve :80 (IPv4 + IPv6) | `isa.lab` HTTPS ile yayında, 80 portu 443'e yönlendiriyor |
 | Apache (Zabbix arayüzü) | :8088 | Port çakışması nedeniyle 80'den taşındı |
 | BIND9 | :53 | `isa.lab` zone'u için yetkili, diğer sorguları modeme yönlendiriyor |
 | Modem | 192.168.10.1 | Ağın varsayılan DNS'i |
@@ -116,11 +117,29 @@ Mac'te Tailscale açık olduğu için DNS sorguları `100.100.100.100` (MagicDNS
 
 ![Tailscale ad sunucusu ekleme](screenshots/tailscale-add-nameserver.png)
 
+### 5. SSL / HTTPS
+
+`isa.lab` sadece ev ağında çalıştığı için Let's Encrypt kullanılamıyor. Kendi sertifika otoritemi (CA) kurup sunucu sertifikasını onunla imzaladım, HTTP isteklerini HTTPS'e yönlendirdim ve CA'yı Mac'te güvenilir olarak tanıttım.
+
+![nginx ayar testi](screenshots/ssl-2-nginx-test.png)
+
+Bütün adımlar, testler ve geri dönüş yöntemi: [`docs/ssl-kurulum.md`](docs/ssl-kurulum.md)
+
 ## Doğrulama
 
-Tarayıcıda `http://isa.lab`:
+Tarayıcıda `https://isa.lab`:
 
-![isa.lab tarayıcıda](screenshots/isa-lab-tarayici.png)
+![isa.lab tarayıcıda](screenshots/ssl-3-tarayici.png)
+
+Adres çubuğuna tıklayınca görünen tam adres:
+
+![https adresi](screenshots/ssl-3b-adres-cubugu.png)
+
+HTTP → HTTPS yönlendirmesi ve şifreli bağlantı testi:
+
+![curl testi](screenshots/ssl-4-curl-test.png)
+
+Aşağıdaki çıktılar HTTPS eklenmeden önceki DNS ve HTTP testlerine aittir.
 
 **Sunucu üzerinde:**
 
@@ -188,6 +207,7 @@ Address: 192.168.10.115
 │       ├── named.conf.local       # zone tanımı
 │       ├── named.conf.options     # forwarder ve erişim kuralları
 │       └── db.isa.lab             # zone dosyası (A kayıtları)
+├── docs/ssl-kurulum.md            # SSL / HTTPS kurulum notu
 ├── site/index.html                # yayınlanan sayfa
 └── screenshots/
 ```
@@ -195,7 +215,7 @@ Address: 192.168.10.115
 ## Sonraki adımlar
 
 - [ ] Nginx'i Zabbix için reverse proxy yapmak (`zabbix.isa.lab` → Apache :8088)
-- [ ] Self-signed / internal CA ile HTTPS
+- [x] Internal CA ile HTTPS
 - [ ] Zabbix'e Nginx ve BIND9 servis izleme eklemek
 
 ## İlgili projeler
